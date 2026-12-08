@@ -39,7 +39,6 @@ public class MainActivity extends Activity {
     private TextView freeText, filesText, status, hint, path;
     private EditText input;
     private Segmented mode, unit, fill;
-    private View fillBox;
     private ProgressBar bar;
     private TextView start, delete;
     private volatile Filler filler;
@@ -119,11 +118,9 @@ public class MainActivity extends Activity {
         help.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
         help.setContentDescription("랜덤 데이터와 0으로 채우기의 차이 보기");
         help.setOnClickListener(v -> showFillHelp(v, fillGroup.getWidth()));
-        fill = new Segmented(fillGroup, "랜덤 데이터", "0으로 채우기");
+        fill = new Segmented(fillGroup, "0으로 채우기", "랜덤 데이터");
         ((LinearLayout.LayoutParams) fillGroup.getChildAt(1).getLayoutParams()).topMargin = 0;
-        fill.select(1);
         setup.addView(fillGroup, spaced(2));
-        fillBox = fillGroup;
 
         path = label(setup, "", 11, sub);
         path.setTextIsSelectable(true);
@@ -216,7 +213,6 @@ public class MainActivity extends Activity {
         path.setText("저장 위치: " + (sizeMode
                 ? Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                 : dir).getAbsolutePath());
-        fillBox.setVisibility(sizeMode ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -260,7 +256,7 @@ public class MainActivity extends Activity {
             status.setText("저장 권한을 허용한 뒤 다시 시작을 누르세요.");
             return;
         }
-        boolean zero = sizeMode && fill.index == 1;
+        boolean zero = fill.index == 0;
         long size = sizeMode ? bytes : Long.MAX_VALUE;
         long keep = sizeMode ? 0 : bytes;
         long total = Math.max(1, sizeMode ? bytes : free - keep);
@@ -526,11 +522,6 @@ public class MainActivity extends Activity {
                 row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             }
             parent.addView(row, spaced(10));
-            paint();
-        }
-
-        void select(int value) {
-            index = value;
             paint();
         }
 
