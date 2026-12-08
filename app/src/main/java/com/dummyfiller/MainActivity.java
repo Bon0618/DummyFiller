@@ -63,45 +63,64 @@ public class MainActivity extends Activity {
         danger = night ? 0xFFFF6B5E : 0xFFE5392B;
 
         LinearLayout page = column();
-        page.setPadding(dp(12), 0, dp(12), dp(16));
+        page.setPadding(dp(12), 0, dp(12), dp(8));
 
-        TextView title = label(page, "더미 파일", 34, ink);
-        title.setIncludeFontPadding(false);
-        title.setPadding(dp(14), dp(4), dp(14), 0);
+        TextView title = label(page, "더미 파일", 22, ink);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(dp(10), dp(4), dp(10), 0);
 
         LinearLayout hero = card(page);
-        label(hero, "남은 공간", 14, sub);
-        freeText = label(hero, "", 36, ink);
+        LinearLayout summary = new LinearLayout(this);
+        summary.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout space = column();
+        label(space, "남은 공간", 12, sub);
+        freeText = label(space, "", 24, ink);
         freeText.setTypeface(Typeface.DEFAULT_BOLD);
-        filesText = label(hero, "", 14, sub);
+        summary.addView(space, new LinearLayout.LayoutParams(0, -2, 1));
+        filesText = new TextView(this);
+        filesText.setTextSize(12);
+        filesText.setTextColor(sub);
+        filesText.setGravity(Gravity.END);
+        summary.addView(filesText);
+        hero.addView(summary);
 
         LinearLayout setup = card(page);
         mode = new Segmented(setup, "용량만큼 만들기", "용량만 남기기");
-        hint = label(setup, "", 13, sub);
-        hint.setPadding(dp(4), dp(10), dp(4), dp(10));
+        flush(setup);
+        hint = label(setup, "", 12, sub);
+        hint.setPadding(dp(4), dp(6), dp(4), 0);
 
+        LinearLayout amount = new LinearLayout(this);
+        amount.setBaselineAligned(false);
+        amount.setGravity(Gravity.CENTER_VERTICAL);
         input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         input.setHint("용량 입력");
         input.setSingleLine(true);
-        input.setTextSize(22);
+        input.setTextSize(18);
         input.setTextColor(ink);
         input.setHintTextColor(sub);
-        input.setBackground(round(track, 20, 0));
-        input.setPadding(dp(18), dp(14), dp(18), dp(14));
-        setup.addView(input, spaced(0));
-        unit = new Segmented(setup, "MB", "GB");
+        input.setBackground(round(track, 24, 0));
+        input.setMinHeight(dp(48));
+        input.setPadding(dp(16), dp(8), dp(16), dp(8));
+        amount.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout units = column();
+        unit = new Segmented(units, "MB", "GB");
+        flush(units);
+        LinearLayout.LayoutParams unitSize = new LinearLayout.LayoutParams(dp(128), -2);
+        unitSize.leftMargin = dp(8);
+        amount.addView(units, unitSize);
+        setup.addView(amount, spaced(8));
 
-        LinearLayout fillCard = card(page);
-        label(fillCard, "파일 내용", 14, sub).setPadding(dp(4), 0, 0, 0);
-        fill = new Segmented(fillCard, "랜덤 데이터", "0으로 채우기");
-        fillBox = fillCard;
+        LinearLayout fillGroup = column();
+        fill = new Segmented(fillGroup, "랜덤 데이터", "0으로 채우기");
+        flush(fillGroup);
+        setup.addView(fillGroup, spaced(8));
+        fillBox = fillGroup;
 
-        LinearLayout place = card(page);
-        label(place, "저장 위치", 14, sub);
-        path = label(place, "", 15, ink);
+        path = label(setup, "", 11, sub);
         path.setTextIsSelectable(true);
-        path.setPadding(0, dp(6), 0, 0);
+        path.setPadding(dp(4), dp(8), dp(4), 0);
 
         mode.onChange = this::showMode;
         showMode();
@@ -110,12 +129,12 @@ public class MainActivity extends Activity {
         scroll.addView(page);
 
         LinearLayout dock = column();
-        dock.setBackground(round(card, 34, edge));
+        dock.setBackground(round(card, 28, edge));
         dock.setElevation(dp(10));
-        dock.setPadding(dp(12), dp(12), dp(12), dp(12));
-        status = label(dock, "", 13, sub);
+        dock.setPadding(dp(10), dp(8), dp(10), dp(10));
+        status = label(dock, "대기 중", 12, sub);
         status.setGravity(Gravity.CENTER);
-        status.setPadding(dp(8), 0, dp(8), dp(8));
+        status.setPadding(dp(8), 0, dp(8), dp(6));
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
         ClipDrawable done = new ClipDrawable(round(accent, 4, 0), Gravity.START, ClipDrawable.HORIZONTAL);
@@ -123,8 +142,8 @@ public class MainActivity extends Activity {
         layers.setId(0, android.R.id.background);
         layers.setId(1, android.R.id.progress);
         bar.setProgressDrawable(layers);
-        LinearLayout.LayoutParams barSize = new LinearLayout.LayoutParams(-1, dp(8));
-        barSize.setMargins(dp(8), 0, dp(8), dp(12));
+        LinearLayout.LayoutParams barSize = new LinearLayout.LayoutParams(-1, dp(6));
+        barSize.setMargins(dp(8), 0, dp(8), dp(8));
         dock.addView(bar, barSize);
         start = pill("시작", accent, 0xFFFFFFFF);
         start.setOnClickListener(v -> {
@@ -134,14 +153,16 @@ public class MainActivity extends Activity {
         dock.addView(start);
         delete = pill("더미 파일 모두 삭제", track, danger);
         delete.setOnClickListener(v -> confirmDelete());
-        dock.addView(delete, spaced(8));
+        delete.setTextSize(15);
+        delete.setMinHeight(dp(42));
+        dock.addView(delete, spaced(6));
 
         LinearLayout root = column();
         root.setBackgroundColor(bg);
         root.setFitsSystemWindows(true);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout.LayoutParams dockSize = new LinearLayout.LayoutParams(-1, -2);
-        dockSize.setMargins(dp(12), 0, dp(12), dp(12));
+        dockSize.setMargins(dp(12), 0, dp(12), dp(8));
         root.addView(dock, dockSize);
         setContentView(root);
 
@@ -166,9 +187,9 @@ public class MainActivity extends Activity {
 
     private void showMode() {
         boolean sizeMode = mode.index == 0;
-        hint.setText(sizeMode ? "입력한 크기의 파일을 다운로드 폴더에 만듭니다."
-                : "입력한 용량만 남도록 저장 공간을 채웁니다. 0이면 끝까지 채웁니다.");
-        path.setText((sizeMode
+        hint.setText(sizeMode ? "입력한 크기의 파일을 만듭니다."
+                : "입력한 용량만 남기고 채웁니다. (0 = 끝까지)");
+        path.setText("저장 위치: " + (sizeMode
                 ? Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                 : dir).getAbsolutePath());
         fillBox.setVisibility(sizeMode ? View.VISIBLE : View.GONE);
@@ -371,7 +392,7 @@ public class MainActivity extends Activity {
         List<Dummy> files = dummies();
         for (Dummy f : files) total += f.size;
         freeText.setText(format(dir.getUsableSpace()));
-        filesText.setText("더미 파일 " + files.size() + "개, " + format(total));
+        filesText.setText("더미 파일 " + files.size() + "개\n" + format(total));
     }
 
     private void setBusy(boolean busy) {
@@ -416,12 +437,17 @@ public class MainActivity extends Activity {
         return p;
     }
 
+    /** 첫 번째 자식의 위쪽 여백을 없앤다. */
+    private void flush(LinearLayout group) {
+        ((LinearLayout.LayoutParams) group.getChildAt(0).getLayoutParams()).topMargin = 0;
+    }
+
     private LinearLayout card(LinearLayout parent) {
         LinearLayout c = column();
-        c.setBackground(round(card, 28, edge));
+        c.setBackground(round(card, 24, edge));
         c.setElevation(dp(2));
-        c.setPadding(dp(18), dp(18), dp(18), dp(18));
-        parent.addView(c, spaced(12));
+        c.setPadding(dp(14), dp(12), dp(14), dp(12));
+        parent.addView(c, spaced(8));
         return c;
     }
 
@@ -442,7 +468,7 @@ public class MainActivity extends Activity {
         t.setTextColor(textColor);
         t.setGravity(Gravity.CENTER);
         t.setBackground(round(fillColor, 28, 0));
-        t.setMinHeight(dp(56));
+        t.setMinHeight(dp(48));
         t.setClickable(true);
         t.setFocusable(true);
         return t;
@@ -465,7 +491,7 @@ public class MainActivity extends Activity {
                 t.setText(names[i]);
                 t.setTextSize(15);
                 t.setGravity(Gravity.CENTER);
-                t.setMinHeight(dp(44));
+                t.setMinHeight(dp(40));
                 t.setFocusable(true);
                 t.setOnClickListener(v -> {
                     index = n;
