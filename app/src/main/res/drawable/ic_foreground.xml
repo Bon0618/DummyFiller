@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="5.04" android:translateY="10.8"
+        android:scaleX="0.72" android:scaleY="0.72">
+        <!-- 저장 장치 테두리 -->
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="5"
+            android:pathData="M56,28H80A10,10 0 0 1 90,38V82A10,10 0 0 1 80,92H56A10,10 0 0 1 46,82V38A10,10 0 0 1 56,28Z" />
+        <!-- 채워진 용량 -->
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M57,52H79A4,4 0 0 1 83,56V81A4,4 0 0 1 79,85H57A4,4 0 0 1 53,81V56A4,4 0 0 1 57,52Z" />
+        <path android:fillColor="#FFFFFF" android:fillAlpha="0.55"
+            android:pathData="M55.5,42H80.5A2.5,2.5 0 0 1 80.5,47H55.5A2.5,2.5 0 0 1 55.5,42Z" />
+    </group>
+</vector>
