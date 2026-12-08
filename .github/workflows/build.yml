@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,7 +28,23 @@ jobs:
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
+      - name: Name APK with version
+        run: |
+          VERSION=$(sed -n 's/.*versionName "\(.*\)".*/\1/p' app/build.gradle)
+          test -n "$VERSION"
+          cp app/build/outputs/apk/release/app-release.apk "DummyFiller-v$VERSION.apk"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
-          name: DummyFiller-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: DummyFiller-v${{ env.VERSION }}
+          path: DummyFiller-v${{ env.VERSION }}.apk
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::notice::v$VERSION is already released. Raise versionName to publish a new one."
+          else
+            gh release create "v$VERSION" "DummyFiller-v$VERSION.apk" --target "$GITHUB_SHA" --title "v$VERSION" --notes "DummyFiller v$VERSION"
+          fi
