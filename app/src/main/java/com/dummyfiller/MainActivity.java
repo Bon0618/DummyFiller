@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -113,9 +114,15 @@ public class MainActivity extends Activity {
         setup.addView(amount, spaced(8));
 
         LinearLayout fillGroup = column();
+        TextView help = label(fillGroup, "파일 내용  ⓘ", 12, sub);
+        help.setPadding(dp(4), dp(6), dp(12), dp(6));
+        help.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+        help.setContentDescription("랜덤 데이터와 0으로 채우기의 차이 보기");
+        help.setOnClickListener(v -> showFillHelp(v, fillGroup.getWidth()));
         fill = new Segmented(fillGroup, "랜덤 데이터", "0으로 채우기");
-        flush(fillGroup);
-        setup.addView(fillGroup, spaced(8));
+        ((LinearLayout.LayoutParams) fillGroup.getChildAt(1).getLayoutParams()).topMargin = 0;
+        fill.select(1);
+        setup.addView(fillGroup, spaced(2));
         fillBox = fillGroup;
 
         path = label(setup, "", 11, sub);
@@ -179,6 +186,23 @@ public class MainActivity extends Activity {
         super.onConfigurationChanged(config);
         // 작업 중에는 화면을 다시 만들지 않는다
         if (isNight(config) != night && filler == null) recreate();
+    }
+
+    private void showFillHelp(View anchor, int width) {
+        TextView tip = new TextView(this);
+        tip.setText("0으로 채우기\n압축하면 아주 작아집니다. 저장 공간 부족 테스트처럼 "
+                + "크기만 필요할 때 씁니다.\n\n랜덤 데이터\nZIP으로 압축해도 거의 줄지 않습니다. "
+                + "압축·전송 테스트에 씁니다.\n\n둘 다 저장 공간은 똑같이 차지합니다.");
+        tip.setTextSize(13);
+        tip.setTextColor(ink);
+        tip.setBackground(round(night ? 0xFF333338 : 0xFFFFFFFF, 18, night ? edge : track));
+        tip.setPadding(dp(16), dp(14), dp(16), dp(14));
+        PopupWindow popup = new PopupWindow(tip, width, -2, true);
+        popup.setBackgroundDrawable(new ColorDrawable(0));
+        popup.setOutsideTouchable(true);
+        popup.setElevation(dp(8));
+        tip.setOnClickListener(v -> popup.dismiss());
+        popup.showAsDropDown(anchor);
     }
 
     private static boolean isNight(Configuration c) {
@@ -502,6 +526,11 @@ public class MainActivity extends Activity {
                 row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             }
             parent.addView(row, spaced(10));
+            paint();
+        }
+
+        void select(int value) {
+            index = value;
             paint();
         }
 
