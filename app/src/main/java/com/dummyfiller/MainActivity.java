@@ -35,7 +35,7 @@ import java.util.function.BooleanSupplier;
 public class MainActivity extends Activity {
     private static final long MB = 1L << 20, GB = 1L << 30;
     private File dir;
-    private TextView freeText, filesText, status, hint;
+    private TextView freeText, filesText, status, hint, path;
     private EditText input;
     private Segmented mode, unit, fill;
     private View fillBox;
@@ -63,10 +63,11 @@ public class MainActivity extends Activity {
         danger = night ? 0xFFFF6B5E : 0xFFE5392B;
 
         LinearLayout page = column();
-        page.setPadding(dp(12), dp(8), dp(12), dp(16));
+        page.setPadding(dp(12), 0, dp(12), dp(16));
 
         TextView title = label(page, "더미 파일", 34, ink);
-        title.setPadding(dp(14), dp(40), dp(14), dp(24));
+        title.setIncludeFontPadding(false);
+        title.setPadding(dp(14), dp(4), dp(14), 0);
 
         LinearLayout hero = card(page);
         label(hero, "남은 공간", 14, sub);
@@ -96,10 +97,11 @@ public class MainActivity extends Activity {
         fill = new Segmented(fillCard, "랜덤 데이터", "0으로 채우기");
         fillBox = fillCard;
 
-        LinearLayout manage = card(page);
-        delete = pill("더미 파일 모두 삭제", track, danger);
-        delete.setOnClickListener(v -> confirmDelete());
-        manage.addView(delete);
+        LinearLayout place = card(page);
+        label(place, "저장 위치", 14, sub);
+        path = label(place, "", 15, ink);
+        path.setTextIsSelectable(true);
+        path.setPadding(0, dp(6), 0, 0);
 
         mode.onChange = this::showMode;
         showMode();
@@ -130,6 +132,9 @@ public class MainActivity extends Activity {
             else filler.cancelled = true;
         });
         dock.addView(start);
+        delete = pill("더미 파일 모두 삭제", track, danger);
+        delete.setOnClickListener(v -> confirmDelete());
+        dock.addView(delete, spaced(8));
 
         LinearLayout root = column();
         root.setBackgroundColor(bg);
@@ -163,6 +168,9 @@ public class MainActivity extends Activity {
         boolean sizeMode = mode.index == 0;
         hint.setText(sizeMode ? "입력한 크기의 파일을 다운로드 폴더에 만듭니다."
                 : "입력한 용량만 남도록 저장 공간을 채웁니다. 0이면 끝까지 채웁니다.");
+        path.setText((sizeMode
+                ? Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                : dir).getAbsolutePath());
         fillBox.setVisibility(sizeMode ? View.VISIBLE : View.GONE);
     }
 
