@@ -5,6 +5,13 @@ import android.app.AlertDialog;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.view.Gravity;
 import android.database.Cursor;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -28,67 +35,135 @@ import java.util.function.BooleanSupplier;
 public class MainActivity extends Activity {
     private static final long MB = 1L << 20, GB = 1L << 30;
     private File dir;
-    private TextView freeText, filesText, status;
+    private TextView freeText, filesText, status, hint;
     private EditText input;
-    private Spinner unit;
-    private RadioButton bySize, zeroFill;
-    private RadioGroup fill;
+    private Segmented mode, unit, fill;
+    private View fillBox;
     private ProgressBar bar;
-    private Button start, cancel, delete;
+    private TextView start, delete;
     private volatile Filler filler;
+    private boolean night;
+    private float density;
+    private int bg, card, edge, ink, sub, accent, track, danger;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         dir = getExternalFilesDir(null);
         if (dir == null) dir = getFilesDir();
+        density = getResources().getDisplayMetrics().density;
+        night = isNight(getResources().getConfiguration());
+        bg = night ? 0xFF000000 : 0xFFF1F1F4;
+        card = night ? 0xE61C1C1F : 0xE6FFFFFF;
+        edge = night ? 0x2EFFFFFF : 0xFFFFFFFF;
+        ink = night ? 0xFFFAFAFA : 0xFF101012;
+        sub = night ? 0xFF9B9BA1 : 0xFF6E6E76;
+        accent = night ? 0xFF3E91FF : 0xFF0381FE;
+        track = night ? 0xFF2C2C30 : 0xFFE6E6EB;
+        danger = night ? 0xFFFF6B5E : 0xFFE5392B;
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        root.setPadding(pad, pad, pad, pad);
-        root.setFitsSystemWindows(true);
+        LinearLayout page = column();
+        page.setPadding(dp(12), dp(8), dp(12), dp(16));
 
-        freeText = text(root, 20);
-        RadioGroup mode = new RadioGroup(this);
-        bySize = radio(mode, "방식 1: 입력한 용량만큼 만들기");
-        RadioButton byKeep = radio(mode, "방식 2: 입력한 용량만 남기고 채우기");
-        bySize.setChecked(true);
-        root.addView(mode);
+        TextView title = label(page, "더미 파일", 34, ink);
+        title.setPadding(dp(14), dp(40), dp(14), dp(24));
 
-        fill = new RadioGroup(this);
-        fill.setOrientation(LinearLayout.HORIZONTAL);
-        RadioButton randomFill = radio(fill, "랜덤 데이터");
-        zeroFill = radio(fill, "0으로 채우기");
-        randomFill.setChecked(true);
-        root.addView(fill);
-        mode.setOnCheckedChangeListener((g, id) ->
-                fill.setVisibility(bySize.isChecked() ? View.VISIBLE : View.GONE));
+        LinearLayout hero = card(page);
+        label(hero, "남은 공간", 14, sub);
+        freeText = label(hero, "", 36, ink);
+        freeText.setTypeface(Typeface.DEFAULT_BOLD);
+        filesText = label(hero, "", 14, sub);
 
-        LinearLayout row = new LinearLayout(this);
+        LinearLayout setup = card(page);
+        mode = new Segmented(setup, "용량만큼 만들기", "용량만 남기기");
+        hint = label(setup, "", 13, sub);
+        hint.setPadding(dp(4), dp(10), dp(4), dp(10));
+
         input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        input.setHint("용량");
-        row.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
-        unit = new Spinner(this);
-        unit.setAdapter(new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_dropdown_item, new String[]{"MB", "GB"}));
-        row.addView(unit);
-        root.addView(row);
+        input.setHint("용량 입력");
+        input.setSingleLine(true);
+        input.setTextSize(22);
+        input.setTextColor(ink);
+        input.setHintTextColor(sub);
+        input.setBackground(round(track, 20, 0));
+        input.setPadding(dp(18), dp(14), dp(18), dp(14));
+        setup.addView(input, spaced(0));
+        unit = new Segmented(setup, "MB", "GB");
 
-        start = button(root, "시작", v -> start());
-        cancel = button(root, "중지", v -> { if (filler != null) filler.cancelled = true; });
-        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        root.addView(bar);
-        status = text(root, 14);
-        filesText = text(root, 14);
-        delete = button(root, "더미 파일 모두 삭제", v -> confirmDelete());
+        LinearLayout fillCard = card(page);
+        label(fillCard, "파일 내용", 14, sub).setPadding(dp(4), 0, 0, 0);
+        fill = new Segmented(fillCard, "랜덤 데이터", "0으로 채우기");
+        fillBox = fillCard;
+
+        LinearLayout manage = card(page);
+        delete = pill("더미 파일 모두 삭제", track, danger);
+        delete.setOnClickListener(v -> confirmDelete());
+        manage.addView(delete);
+
+        mode.onChange = this::showMode;
+        showMode();
 
         ScrollView scroll = new ScrollView(this);
-        scroll.addView(root);
-        setContentView(scroll);
+        scroll.addView(page);
+
+        LinearLayout dock = column();
+        dock.setBackground(round(card, 34, edge));
+        dock.setElevation(dp(10));
+        dock.setPadding(dp(12), dp(12), dp(12), dp(12));
+        status = label(dock, "", 13, sub);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(dp(8), 0, dp(8), dp(8));
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        ClipDrawable done = new ClipDrawable(round(accent, 4, 0), Gravity.START, ClipDrawable.HORIZONTAL);
+        LayerDrawable layers = new LayerDrawable(new Drawable[]{round(track, 4, 0), done});
+        layers.setId(0, android.R.id.background);
+        layers.setId(1, android.R.id.progress);
+        bar.setProgressDrawable(layers);
+        LinearLayout.LayoutParams barSize = new LinearLayout.LayoutParams(-1, dp(8));
+        barSize.setMargins(dp(8), 0, dp(8), dp(12));
+        dock.addView(bar, barSize);
+        start = pill("시작", accent, 0xFFFFFFFF);
+        start.setOnClickListener(v -> {
+            if (filler == null) start();
+            else filler.cancelled = true;
+        });
+        dock.addView(start);
+
+        LinearLayout root = column();
+        root.setBackgroundColor(bg);
+        root.setFitsSystemWindows(true);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout.LayoutParams dockSize = new LinearLayout.LayoutParams(-1, -2);
+        dockSize.setMargins(dp(12), 0, dp(12), dp(12));
+        root.addView(dock, dockSize);
+        setContentView(root);
+
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        getWindow().getDecorView().setBackgroundColor(bg);
+        getWindow().getDecorView().setSystemUiVisibility(night ? 0
+                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         setBusy(false);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        // 작업 중에는 화면을 다시 만들지 않는다
+        if (isNight(config) != night && filler == null) recreate();
+    }
+
+    private static boolean isNight(Configuration c) {
+        return (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void showMode() {
+        boolean sizeMode = mode.index == 0;
+        hint.setText(sizeMode ? "입력한 크기의 파일을 다운로드 폴더에 만듭니다."
+                : "입력한 용량만 남도록 저장 공간을 채웁니다. 0이면 끝까지 채웁니다.");
+        fillBox.setVisibility(sizeMode ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -111,8 +186,8 @@ public class MainActivity extends Activity {
             status.setText("용량을 숫자로 입력하세요.");
             return;
         }
-        long bytes = (long) (value * (unit.getSelectedItemPosition() == 0 ? MB : GB));
-        boolean sizeMode = bySize.isChecked();
+        long bytes = (long) (value * (unit.index == 0 ? MB : GB));
+        boolean sizeMode = mode.index == 0;
         long free = dir.getUsableSpace();
         if (sizeMode && bytes <= 0) {
             status.setText("0보다 큰 용량을 입력하세요.");
@@ -132,7 +207,7 @@ public class MainActivity extends Activity {
             status.setText("저장 권한을 허용한 뒤 다시 시작을 누르세요.");
             return;
         }
-        boolean zero = sizeMode && zeroFill.isChecked();
+        boolean zero = sizeMode && fill.index == 1;
         long size = sizeMode ? bytes : Long.MAX_VALUE;
         long keep = sizeMode ? 0 : bytes;
         long total = Math.max(1, sizeMode ? bytes : free - keep);
@@ -152,7 +227,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> {
                         bar.setProgress((int) Math.min(1000, n * 1000 / total));
                         status.setText("쓰는 중: " + format(n) + " / " + format(total));
-                        freeText.setText("남은 공간: " + format(dir.getUsableSpace()));
+                        freeText.setText(format(dir.getUsableSpace()));
                     });
                 });
                 target.close();
@@ -287,14 +362,19 @@ public class MainActivity extends Activity {
         long total = 0;
         List<Dummy> files = dummies();
         for (Dummy f : files) total += f.size;
-        freeText.setText("남은 공간: " + format(dir.getUsableSpace()));
+        freeText.setText(format(dir.getUsableSpace()));
         filesText.setText("더미 파일 " + files.size() + "개, " + format(total));
     }
 
     private void setBusy(boolean busy) {
-        start.setEnabled(!busy);
+        start.setText(busy ? "중지" : "시작");
+        start.setBackground(round(busy ? danger : accent, 28, 0));
         delete.setEnabled(!busy);
-        cancel.setEnabled(busy);
+        delete.setAlpha(busy ? 0.4f : 1f);
+        input.setEnabled(!busy);
+        mode.setEnabled(!busy);
+        unit.setEnabled(!busy);
+        fill.setEnabled(!busy);
         if (busy) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
@@ -304,27 +384,105 @@ public class MainActivity extends Activity {
                 : String.format(Locale.US, "%.1f MB", (double) b / MB);
     }
 
-    private TextView text(LinearLayout parent, int sp) {
+    private int dp(int v) {
+        return Math.round(v * density);
+    }
+
+    private GradientDrawable round(int color, int radius, int stroke) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        if (stroke != 0) d.setStroke(dp(1), stroke);
+        return d;
+    }
+
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout.LayoutParams spaced(int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(top);
+        return p;
+    }
+
+    private LinearLayout card(LinearLayout parent) {
+        LinearLayout c = column();
+        c.setBackground(round(card, 28, edge));
+        c.setElevation(dp(2));
+        c.setPadding(dp(18), dp(18), dp(18), dp(18));
+        parent.addView(c, spaced(12));
+        return c;
+    }
+
+    private TextView label(LinearLayout parent, String value, int sp, int color) {
         TextView t = new TextView(this);
+        t.setText(value);
         t.setTextSize(sp);
-        t.setPadding(0, 16, 0, 16);
+        t.setTextColor(color);
         parent.addView(t);
         return t;
     }
 
-    private RadioButton radio(RadioGroup group, String label) {
-        RadioButton r = new RadioButton(this);
-        r.setId(View.generateViewId());
-        r.setText(label);
-        group.addView(r);
-        return r;
+    private TextView pill(String value, int fillColor, int textColor) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(17);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(textColor);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(round(fillColor, 28, 0));
+        t.setMinHeight(dp(56));
+        t.setClickable(true);
+        t.setFocusable(true);
+        return t;
     }
 
-    private Button button(LinearLayout parent, String label, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setOnClickListener(l);
-        parent.addView(b);
-        return b;
+    /** 둘 중 하나를 고르는 알약 모양 선택기. */
+    private final class Segmented {
+        int index;
+        Runnable onChange;
+        private final TextView[] items = new TextView[2];
+
+        Segmented(LinearLayout parent, String first, String second) {
+            LinearLayout row = new LinearLayout(MainActivity.this);
+            row.setBackground(round(track, 26, 0));
+            row.setPadding(dp(4), dp(4), dp(4), dp(4));
+            String[] names = {first, second};
+            for (int i = 0; i < 2; i++) {
+                int n = i;
+                TextView t = new TextView(MainActivity.this);
+                t.setText(names[i]);
+                t.setTextSize(15);
+                t.setGravity(Gravity.CENTER);
+                t.setMinHeight(dp(44));
+                t.setFocusable(true);
+                t.setOnClickListener(v -> {
+                    index = n;
+                    paint();
+                    if (onChange != null) onChange.run();
+                });
+                items[i] = t;
+                row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            }
+            parent.addView(row, spaced(10));
+            paint();
+        }
+
+        void setEnabled(boolean enabled) {
+            for (TextView t : items) t.setEnabled(enabled);
+        }
+
+        private void paint() {
+            for (int i = 0; i < 2; i++) {
+                boolean on = i == index;
+                items[i].setSelected(on);
+                items[i].setTextColor(on ? ink : sub);
+                items[i].setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                items[i].setBackground(on ? round(night ? 0xFF4A4A50 : 0xFFFFFFFF, 22, edge) : null);
+            }
+        }
     }
 }
